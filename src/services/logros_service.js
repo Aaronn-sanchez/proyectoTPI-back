@@ -7,6 +7,21 @@ function crearError(status, mensaje) {
 }
 
 
+async function resetear(idUsuario) {
+    const [resultado] = await db.execute(
+        `UPDATE USUARIO_LOGROS
+         SET progreso = 0,
+             fecha_desbloqueo = NULL
+         WHERE id_usuario = ?`,
+        [idUsuario]
+    );
+
+    return {
+        mensaje: 'Logros reiniciados correctamente',
+        logrosReiniciados: resultado.affectedRows
+    };
+}
+
 
 // LA VISTA: todos los logros con el progreso de este jugador
 async function listar(idUsuario) {
@@ -28,26 +43,42 @@ async function listar(idUsuario) {
 }
 
 // EL JUEGO AVISA: suma progreso y desbloquea si llega a la meta
+
 async function registrarProgreso(idUsuario, codigo, incremento) {
     const [logros] = await db.execute(
-        'SELECT id_logro, titulo_logro, meta FROM CATALOGO_LOGROS WHERE codigo = ?',
+        'SELECT id_logro, codigo, titulo_logro, meta FROM CATALOGO_LOGROS WHERE codigo = ?',
         [codigo]
     );
+
     if (!logros.length) {
         throw crearError(404, 'Logro inexistente');
     }
-    const { id_logro: idLogro, titulo_logro: titulo, meta } = logros[0];
+
+    const {
+        id_logro: idLogro,
+        codigo: codigoLogro,
+        titulo_logro: titulo,
+        meta
+    } = logros[0];
 
     const [filas] = await db.execute(
         `SELECT progreso, fecha_desbloqueo FROM USUARIO_LOGROS
          WHERE id_usuario = ? AND id_logro = ?`,
         [idUsuario, idLogro]
     );
+
     const actual = filas[0];
 
     // Ya desbloqueado: no se hace nada
     if (actual && actual.fecha_desbloqueo) {
-        return { logro: titulo, progreso: meta, meta, desbloqueado: true, nuevo: false };
+        return {
+            logro: titulo,
+            codigo: codigoLogro,
+            progreso: meta,
+            meta,
+            desbloqueado: true,
+            nuevo: false
+        };
     }
 
     const progreso = Math.min((actual ? actual.progreso : 0) + incremento, meta);
@@ -62,7 +93,14 @@ async function registrarProgreso(idUsuario, codigo, incremento) {
         [idUsuario, idLogro, progreso, desbloquea ? new Date() : null]
     );
 
-    return { logro: titulo, progreso, meta, desbloqueado: desbloquea, nuevo: desbloquea };
+    return {
+        logro: titulo,
+        codigo: codigoLogro,
+        progreso,
+        meta,
+        desbloqueado: desbloquea,
+        nuevo: desbloquea
+    };
 }
 
-module.exports = { listar, registrarProgreso };
+module.exports = { listar, registrarProgreso, resetear };
