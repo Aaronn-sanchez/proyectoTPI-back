@@ -1,6 +1,12 @@
 const db = require('../config/database');
 
-const POR_DEFECTO = { volumen_musica: 100, idioma: 0 };
+// controles null = el cliente usa los controles por defecto
+const POR_DEFECTO = {
+    volumen_musica: 100,
+    idioma: 0,
+    controles_carpincho: null,
+    controles_benteveo: null,
+};
 const MAX_PERFILES = 3;
 const NOMBRE_AUTO = 'Mi configuración';
 
@@ -10,14 +16,33 @@ function crearError(status, mensaje) {
     return error;
 }
 
+// MySQL devuelve las columnas JSON ya convertidas en objeto; otros motores, texto
+function leerJson(valor) {
+    if (valor == null) return null;
+    if (typeof valor === 'string') {
+        try { return JSON.parse(valor); } catch { return null; }
+    }
+    return valor;
+}
+
+const aJson = (valor) => (valor ? JSON.stringify(valor) : null);
+
 // La configuración actual es el perfil activo; sin ninguno, valores por defecto
 async function obtenerActual(idUsuario) {
     const [rows] = await db.execute(
-        `SELECT volumen_musica, idioma FROM CONFIGURACION_PERFILES
+        `SELECT volumen_musica, idioma, controles_carpincho, controles_benteveo
+         FROM CONFIGURACION_PERFILES
          WHERE id_usuario = ? AND es_activo = 1`,
         [idUsuario]
     );
-    return rows[0] || POR_DEFECTO;
+    if (!rows.length) return POR_DEFECTO;
+
+    const fila = rows[0];
+    return {
+        ...fila,
+        controles_carpincho: leerJson(fila.controles_carpincho),
+        controles_benteveo: leerJson(fila.controles_benteveo),
+    };
 }
 
 async function listarPerfiles(idUsuario) {
@@ -47,9 +72,15 @@ async function insertarPerfil(idUsuario, perfiles, nombre, valores, activo) {
     try {
         await db.execute(
             `INSERT INTO CONFIGURACION_PERFILES
-             (id_usuario, slot, nombre, volumen_musica, idioma, es_activo)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [idUsuario, slot, nombre, valores.volumen_musica, valores.idioma, activo ? 1 : 0]
+             (id_usuario, slot, nombre, volumen_musica, idioma,
+              controles_carpincho, controles_benteveo, es_activo)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                idUsuario, slot, nombre,
+                valores.volumen_musica, valores.idioma,
+                aJson(valores.controles_carpincho), aJson(valores.controles_benteveo),
+                activo ? 1 : 0,
+            ]
         );
     } catch (error) {
         if (error.code === 'ER_DUP_ENTRY') {
@@ -59,18 +90,29 @@ async function insertarPerfil(idUsuario, perfiles, nombre, valores, activo) {
     }
 }
 
-// Slider / idioma: modifica el perfil activo. Si no hay, crea uno activo.
-async function actualizar(idUsuario, { volumen_musica, idioma }) {
+// Slider / idioma / controles: modifica el perfil activo. Si no hay, crea uno activo.
+async function actualizar(idUsuario, cambios) {
+    const { volumen_musica, idioma, controles_carpincho, controles_benteveo } = cambios;
     const perfiles = await listarPerfiles(idUsuario);
     const activo = perfiles.find((p) => p.es_activo);
 
     if (activo) {
         await db.execute(
             `UPDATE CONFIGURACION_PERFILES
-             SET volumen_musica = COALESCE(?, volumen_musica),
-                 idioma         = COALESCE(?, idioma)
+             SET volumen_musica      = COALESCE(?, volumen_musica),
+                 idioma              = COALESCE(?, idioma),
+                 controles_carpincho = CASE WHEN ? THEN CAST(? AS JSON) ELSE controles_carpincho END,
+                 controles_benteveo  = CASE WHEN ? THEN CAST(? AS JSON) ELSE controles_benteveo END
              WHERE id_perfil = ? AND id_usuario = ?`,
-            [volumen_musica ?? null, idioma ?? null, activo.id_perfil, idUsuario]
+            [
+                volumen_musica ?? null,
+                idioma ?? null,
+                // undefined = no se envió (no tocar); null = restablecer a NULL
+                controles_carpincho !== undefined ? 1 : 0, aJson(controles_carpincho),
+                controles_benteveo !== undefined ? 1 : 0, aJson(controles_benteveo),
+                activo.id_perfil,
+                idUsuario,
+            ]
         );
         return obtener(idUsuario);
     }
@@ -89,12 +131,14 @@ async function actualizar(idUsuario, { volumen_musica, idioma }) {
     await insertarPerfil(idUsuario, perfiles, nombre, {
         volumen_musica: volumen_musica ?? POR_DEFECTO.volumen_musica,
         idioma: idioma ?? POR_DEFECTO.idioma,
+        controles_carpincho: controles_carpincho ?? null,
+        controles_benteveo: controles_benteveo ?? null,
     }, true);
 
     return obtener(idUsuario);
 }
 
-// "Añadir +": copia la configuración actual (queda inactiva)
+// "Añadir +": copia la configuración actual, controles incluidos (queda inactiva)
 async function crearPerfil(idUsuario, nombre) {
     const perfiles = await listarPerfiles(idUsuario);
 
