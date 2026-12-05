@@ -24,6 +24,8 @@ async function listar(req, res) {
     }
 }
 
+
+
 async function registrarProgreso(req, res) {
     const datos = progresoSchema.safeParse(req.body);
     if (!datos.success) {

@@ -9,10 +9,14 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
-const frontendUrl = process.env.FRONTEND_URL;
+const frontendURL = process.env.FRONTEND_URL;
 
 app.use(helmet());
-app.use(cors());
+
+app.use(cors({
+  origin: frontendURL,
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
