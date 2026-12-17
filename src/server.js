@@ -1,5 +1,3 @@
-const config = require('dotenv');
-
 const app = require('./app');
 const pool = require('./config/database');
 
