@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const authRoutes = require('./routes/auth_routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
+const origenes = [process.env.FRONTEND_URL, 'http://localhost:5173'].filter(Boolean);
 
 const app = express();
 
@@ -14,7 +15,7 @@ const frontendURL = process.env.FRONTEND_URL;
 app.use(helmet());
 
 app.use(cors({
-  origin: frontendURL,
+  origin: origenes,
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 app.use(express.json());
