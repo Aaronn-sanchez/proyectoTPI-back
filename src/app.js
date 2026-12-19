@@ -18,6 +18,7 @@ app.use(cors({
   origin: origenes,
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
+
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
