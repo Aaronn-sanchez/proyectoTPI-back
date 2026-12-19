@@ -6,8 +6,8 @@ const { obtenerServicios } = require('./permisos_service');
 
 const { TOKEN_SECRET } = process.env;
 const ROUNDS = Number(process.env.SALT_ROUNDS) || 10;
-const ROL_USUARIO = (process.env.ROL_USUARIO) || 1;
-const ROL_QA = (process.env.ROL_QA);
+const ROL_USUARIO = Number(process.env.ROL_USUARIO) || 1;
+const ROL_QA = Number(process.env.ROL_QA) || 2;
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', ROUNDS);
 

@@ -10,7 +10,7 @@ const origenes = [process.env.FRONTEND_URL, 'http://localhost:5173'].filter(Bool
 
 const app = express();
 
-const frontendURL = process.env.FRONTEND_URL;
+// const frontendURL = process.env.FRONTEND_URL;
 
 app.use(helmet());
 
@@ -34,7 +34,6 @@ app.get('/', (req, res) => {
   res.json({ message: 'API de El Camino del Humedal' });
 });
 
-app.use('/api/configuracion', require('./routes/configuracion_routes'));
 app.use(notFound);
 app.use(errorHandler);
 
